@@ -3,7 +3,8 @@ import { Container, Row, Col } from "react-bootstrap";
 import FermiVisualiserReact from "./FermiSurface";
 import DhvaPlot from "./DhvaPlot";
 
-import { buildBandColorMap } from "./getColor";
+import { buildBandColorMap, keepBandsNearFermi } from "./getColor";
+import { parseBXSF } from "brillouinzone-visualizer";
 
 import { McloudSpinner } from "mc-react-library";
 
@@ -43,10 +44,11 @@ export default function ElectronicStructureSection({ params }) {
       setFermiError(null);
 
       try {
-        const response = await fetch(`${S3_ROOT_URL}/${id}.json`);
+        const response = await fetch(`${S3_ROOT_URL}/${id}.bxsf`);
         if (!response.ok) throw new Error(`File not found: ${response.status}`);
-        const json = await response.json();
-        setFermisurfaceData(json);
+        setFermisurfaceData(
+          keepBandsNearFermi(parseBXSF(await response.text())),
+        );
       } catch (err) {
         console.error(err);
         setFermiError(err.message);

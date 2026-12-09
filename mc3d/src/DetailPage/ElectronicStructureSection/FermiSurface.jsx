@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { FermiVisualiser } from "fermisurface-visualiser";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BZVisualizer } from "brillouinzone-visualizer/react";
+import "brillouinzone-visualizer/style.css";
 import { Form, Button } from "react-bootstrap";
 
-export default function FermiVisualiserReact({ data, bandColorMap }) {
-  const containerRef = useRef(null);
-  const visRef = useRef(null);
+import { FERMI_WINDOW } from "./getColor";
 
+// `data` is parsed BXSF (see parseBXSF); bands are labelled "Band <n>".
+export default function FermiVisualiserReact({ data, bandColorMap }) {
   const baseEf = data?.fermiEnergy ?? 0;
   const [fermiLevel, setFermiLevel] = useState(baseEf);
 
@@ -13,27 +14,30 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
     setFermiLevel(baseEf);
   }, [baseEf]);
 
-  useEffect(() => {
-    if (!containerRef.current || !data) return;
+  // legend toggles band visibility on the underlying visualiser
+  const visRef = useRef(null);
+  // runs for each new visualiser instance: clear zone faces, edges stay
+  const setVis = useCallback((vis) => {
+    visRef.current = vis;
+    vis?.setOpacity("bz", 0);
+  }, []);
+  const [hiddenBands, setHiddenBands] = useState({});
+  useEffect(() => setHiddenBands({}), [data]);
+  const toggleBand = (i) => {
+    const hide = !hiddenBands[i];
+    visRef.current?.setVisible(`band:${i}`, !hide);
+    setHiddenBands((h) => ({ ...h, [i]: hide }));
+  };
 
-    visRef.current = new FermiVisualiser(containerRef.current, data, {
-      colorPalette: Object.values(bandColorMap),
-    });
-    visRef.current.update(baseEf);
-
-    return () => {
-      visRef.current?.dispose?.();
-      if (containerRef.current) {
-        containerRef.current.innerHTML = "";
-      }
-      visRef.current = null;
-    };
-  }, [data, baseEf, bandColorMap]);
-
-  useEffect(() => {
-    if (!visRef.current) return;
-    visRef.current.update(fermiLevel);
-  }, [fermiLevel]);
+  // colour each band like the matching dHvA trace
+  const fermiOptions = useMemo(
+    () => ({
+      colors: data.bands.map(
+        (b) => bandColorMap[parseInt(b.field.replace("Band ", ""))],
+      ),
+    }),
+    [data, bandColorMap],
+  );
 
   return (
     <>
@@ -48,7 +52,15 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
           borderRadius: "4px",
         }}
       >
-        <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+        <BZVisualizer
+          ref={setVis}
+          fermi={data}
+          energy={fermiLevel}
+          fermiOptions={fermiOptions}
+          controls={false}
+          clickToInteract={false}
+          style={{ width: "100%", height: "100%" }}
+        />
 
         <div
           style={{
@@ -78,12 +90,53 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
           </div>
 
           <Form.Range
-            min={baseEf - 2}
-            max={baseEf + 2}
+            min={baseEf - FERMI_WINDOW}
+            max={baseEf + FERMI_WINDOW}
             step={0.05}
             value={fermiLevel}
             onChange={(e) => setFermiLevel(+e.target.value)}
           />
+        </div>
+
+        {/* band legend, same colours as the surfaces and the dHvA traces */}
+        <div
+          style={{
+            position: "absolute",
+            top: "10px",
+            right: "10px",
+            zIndex: 10,
+            fontSize: "0.85em",
+          }}
+        >
+          {data.bands.map((b, i) => (
+            <button
+              type="button"
+              key={b.field}
+              aria-pressed={!hiddenBands[i]}
+              title={`${hiddenBands[i] ? "Show" : "Hide"} ${b.field}`}
+              onClick={() => toggleBand(i)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                border: "none",
+                background: "none",
+                padding: "1px 0",
+                cursor: "pointer",
+                opacity: hiddenBands[i] ? 0.4 : 1,
+              }}
+            >
+              <span
+                style={{
+                  width: "12px",
+                  height: "12px",
+                  borderRadius: "2px",
+                  background: fermiOptions.colors[i],
+                }}
+              />
+              {b.field}
+            </button>
+          ))}
         </div>
       </div>
     </>

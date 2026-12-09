@@ -26,9 +26,7 @@ export function buildBandColorMap(dhvaData, fermiData) {
     ) ?? [];
 
   const fermiBands =
-    fermiData?.scalarFields?.map((sf) =>
-      parseInt(sf.name.replace("Band ", "")),
-    ) ?? [];
+    fermiData?.bands?.map((b) => parseInt(b.field.replace("Band ", ""))) ?? [];
 
   const allBands = [...new Set([...dhvaBands, ...fermiBands])].sort(
     (a, b) => a - b,
@@ -43,4 +41,24 @@ export function buildBandColorMap(dhvaData, fermiData) {
   });
 
   return map;
+}
+
+// Fermi level slider range, +-eV around the Fermi energy.
+export const FERMI_WINDOW = 2;
+
+// BXSF holds every band; keep only those reaching the slider window, as the
+// old JSON export did (also keeps the band colours in step with dHvA).
+export function keepBandsNearFermi(data, window = FERMI_WINDOW) {
+  const lo = data.fermiEnergy - window;
+  const hi = data.fermiEnergy + window;
+  const bands = data.bands.filter((b) => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const v of b.data) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    return max >= lo && min <= hi;
+  });
+  return { ...data, bands };
 }
