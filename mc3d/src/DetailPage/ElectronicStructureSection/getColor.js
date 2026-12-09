@@ -44,10 +44,10 @@ export function buildBandColorMap(dhvaData, fermiData) {
 }
 
 // Fermi level slider range, +-eV around the Fermi energy.
-export const FERMI_WINDOW = 2;
+export const FERMI_WINDOW = 1;
 
-// BXSF holds every band; keep only those reaching the slider window, as the
-// old JSON export did (also keeps the band colours in step with dHvA).
+// BXSF holds every band; keep only those reaching the slider window (also
+// keeps the band colours in step with dHvA).
 export function keepBandsNearFermi(data, window = FERMI_WINDOW) {
   const lo = data.fermiEnergy - window;
   const hi = data.fermiEnergy + window;

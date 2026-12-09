@@ -3,9 +3,10 @@ import Plotly from "plotly.js-basic-dist-min";
 
 /* ---------------- utils ---------------- */
 
+// "001_100" -> ["[001]", "[100]"]
 function getMfPathEdgeLabels(path) {
   const parts = path.split("_");
-  return parts.length === 2 ? parts : [path, path];
+  return (parts.length === 2 ? parts : [path, path]).map((p) => `[${p}]`);
 }
 
 // builds unique X from the many-to-one array
@@ -23,18 +24,6 @@ function buildDiscreteX(phi = [], theta = []) {
   });
 }
 
-function getMaxY(data) {
-  let max = 0;
-  for (const wc of data?.skeaf_workchains ?? []) {
-    for (const band of wc.bands ?? []) {
-      for (const v of band.xyData?.freq ?? []) {
-        if (typeof v === "number" && v > max) max = v;
-      }
-    }
-  }
-  return max;
-}
-
 function buildBandTraces(wc, bandColorMap) {
   return wc.bands
     .filter((b) => b.xyData?.freq && (b.xyData?.phi || b.xyData?.theta))
@@ -43,6 +32,7 @@ function buildBandTraces(wc, bandColorMap) {
       y: b.xyData.freq,
       mode: "markers",
       name: `Band ${b.band_number}`,
+      uid: `band-${b.band_number}`, // stable id so legend toggles survive redraws
       hoverinfo: "skip",
       marker: {
         color: bandColorMap?.[b.band_number] ?? "#000",
@@ -72,7 +62,7 @@ const COMMON_LAYOUT_CONFIG = {
     ticks: "inside",
     tickfont: { size: 14, color: "#333" },
     title: {
-      text: "Rotation",
+      text: "Angle",
       font: { size: 16, color: "#333" },
       standoff: 10,
     },
@@ -108,14 +98,17 @@ export default function DhvaPlot({ datasets, bandColorMap }) {
   const containerRef = useRef(null);
   const plotInitializedRef = useRef(false);
 
-  const [selectedFermiShift, setSelectedFermiShift] = useState(null);
+  // start at the unshifted Fermi level
+  const [selectedFermiShift, setSelectedFermiShift] = useState(0);
   const [selectedMfPath, setSelectedMfPath] = useState(null);
 
-  const currentData = useMemo(() => {
-    if (!datasets?.length) return null;
-    const match = datasets.find((d) => d.fermiShift === selectedFermiShift);
-    return (match ?? datasets[0]).data;
-  }, [datasets, selectedFermiShift]);
+  const currentDataset = useMemo(
+    () =>
+      datasets?.find((d) => d.fermiShift === selectedFermiShift) ??
+      datasets?.[0],
+    [datasets, selectedFermiShift],
+  );
+  const currentData = currentDataset?.data ?? null;
 
   const mfPaths = useMemo(
     () => currentData?.skeaf_workchains?.map((wc) => wc.mf_path) ?? [],
@@ -151,7 +144,8 @@ export default function DhvaPlot({ datasets, bandColorMap }) {
 
     plotInitializedRef.current = true;
 
-    const maxY = getMaxY(currentData);
+    // scale to what is drawn: shifts and paths can differ by 10x
+    const maxY = Math.max(...traces.flatMap((t) => t.y));
     const [firstLabel, lastLabel] = getMfPathEdgeLabels(effectiveMfPath);
     const lastIndex = Math.max(...traces.map((t) => t.x.at(-1)));
 
@@ -160,15 +154,19 @@ export default function DhvaPlot({ datasets, bandColorMap }) {
       traces,
       {
         ...COMMON_LAYOUT_CONFIG,
+        // constant: Plotly keeps legend-hidden bands hidden across redraws
+        uirevision: "dhva",
         xaxis: {
           ...COMMON_LAYOUT_CONFIG.xaxis,
-          tickvals: [0, lastIndex],
-          ticktext: [firstLabel, lastLabel],
+          // unlabelled ticks every sixth of the path (15° on a 90° sweep)
+          tickvals: [0, 1, 2, 3, 4, 5, 6].map((i) => (i * lastIndex) / 6),
+          ticktext: [firstLabel, "", "", "", "", "", lastLabel],
           range: [-2, lastIndex + 2],
         },
         yaxis: {
           ...COMMON_LAYOUT_CONFIG.yaxis,
-          range: [-2, maxY * 1.25],
+          // frequencies are never negative; a fixed pad below 0 swamped small ones
+          range: [0, maxY * 1.25],
         },
       },
       { responsive: true, displayModeBar: false },
@@ -184,19 +182,20 @@ export default function DhvaPlot({ datasets, bandColorMap }) {
         style={{
           display: "flex",
           justifyContent: "space-between",
+          alignItems: "baseline",
         }}
       >
         {/* Chart title */}
-        <div className="subsection-title">De Haas-Van Alphen effect</div>
+        <div className="subsection-title">De Haas-van Alphen effect</div>
 
         {/* Dropdowns container */}
-        <div style={{ display: "flex", gap: "25px" }}>
+        <div style={{ display: "flex", gap: "25px", alignItems: "baseline" }}>
           {/* Fermi shift dropdown */}
           <div>
             <label htmlFor="fermiShiftSelect">Fermi energy shift:</label>{" "}
             <select
               id="fermiShiftSelect"
-              value={selectedFermiShift ?? datasets[0].fermiShift}
+              value={currentDataset.fermiShift}
               onChange={(e) => {
                 setSelectedFermiShift(Number(e.target.value));
                 setSelectedMfPath(null);
@@ -213,7 +212,7 @@ export default function DhvaPlot({ datasets, bandColorMap }) {
           {/* MF path dropdown */}
           {mfPaths.length > 0 && (
             <div>
-              <label htmlFor="mfPathSelect">MF path:</label>{" "}
+              <label htmlFor="mfPathSelect">Field path:</label>{" "}
               <select
                 id="mfPathSelect"
                 value={effectiveMfPath}

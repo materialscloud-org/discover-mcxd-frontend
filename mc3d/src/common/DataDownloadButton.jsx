@@ -5,9 +5,11 @@ export default function DataDownloadButton({
   filename = "BlankData.json",
 }) {
   const handleDownload = () => {
-    // convert data to json.
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
+    // strings (e.g. BXSF text) are saved as-is, anything else as json
+    const isText = typeof data === "string";
+    const blob = new Blob([isText ? data : JSON.stringify(data, null, 2)], {
+      type: isText ? "text/plain" : "application/json",
+    });
     const url = URL.createObjectURL(blob);
 
     const link = document.createElement("a");

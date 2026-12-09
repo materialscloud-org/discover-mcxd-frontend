@@ -1,12 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BZVisualizer } from "brillouinzone-visualizer/react";
 import "brillouinzone-visualizer/style.css";
-import { Form, Button } from "react-bootstrap";
+import { Form, Button, Popover } from "react-bootstrap";
+import { HelpButton } from "mc-react-library";
+
+import DataDownloadButton from "../../common/DataDownloadButton.jsx";
 
 import { FERMI_WINDOW } from "./getColor";
 
 // `data` is parsed BXSF (see parseBXSF); bands are labelled "Band <n>".
-export default function FermiVisualiserReact({ data, bandColorMap }) {
+const bandsPopover = (
+  <Popover>
+    <Popover.Body>
+      Bands are counted from the lowest band obtained through Wannierization,
+      and only those near or crossing the Fermi level are shown.
+    </Popover.Body>
+  </Popover>
+);
+
+export default function FermiVisualiserReact({
+  data,
+  bxsfText,
+  filename,
+  bandColorMap,
+}) {
   const baseEf = data?.fermiEnergy ?? 0;
   const [fermiLevel, setFermiLevel] = useState(baseEf);
 
@@ -41,7 +58,12 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
 
   return (
     <>
-      <div className="subsection-title">Fermi surface</div>
+      <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+        <div className="subsection-title">Fermi surface</div>
+        <div style={{ width: "20px", height: "20px", fontSize: "14px" }}>
+          <HelpButton popover={bandsPopover} placement="top" />
+        </div>
+      </div>
 
       <div
         style={{
@@ -57,6 +79,7 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
           fermi={data}
           energy={fermiLevel}
           fermiOptions={fermiOptions}
+          showBVectors
           controls={false}
           clickToInteract={false}
           style={{ width: "100%", height: "100%" }}
@@ -106,6 +129,10 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
             right: "10px",
             zIndex: 10,
             fontSize: "0.85em",
+            // at most 10 rows (1.5em each), the rest scrolls
+            maxHeight: "15em",
+            overflowY: "auto",
+            paddingRight: "4px",
           }}
         >
           {data.bands.map((b, i) => (
@@ -119,9 +146,10 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
                 display: "flex",
                 alignItems: "center",
                 gap: "6px",
+                height: "1.5em",
                 border: "none",
                 background: "none",
-                padding: "1px 0",
+                padding: 0,
                 cursor: "pointer",
                 opacity: hiddenBands[i] ? 0.4 : 1,
               }}
@@ -138,6 +166,19 @@ export default function FermiVisualiserReact({ data, bandColorMap }) {
             </button>
           ))}
         </div>
+
+        {bxsfText && (
+          <div
+            style={{
+              position: "absolute",
+              bottom: "6px",
+              right: "6px",
+              zIndex: 10,
+            }}
+          >
+            <DataDownloadButton data={bxsfText} filename={filename} />
+          </div>
+        )}
       </div>
     </>
   );
