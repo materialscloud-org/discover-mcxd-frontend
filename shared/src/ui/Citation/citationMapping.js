@@ -66,7 +66,7 @@ export const CITATION_MAPPING = {
       "G. Pizzi",
       "N. Marzari",
     ],
-    authorsShort: "Campi et al.",
+    authorsShort: "D. Campi et al.",
     associatedDois: [
       {
         type: "paper",
